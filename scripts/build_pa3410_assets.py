@@ -168,11 +168,15 @@ def create_materials(imgs: dict[str, bpy.types.Image]) -> dict[str, bpy.types.Ma
     m["cat6_boot_orange"] = make_pbr_mat("PA_Cat6_Boot_Orange", (0.94, 0.34, 0.08, 1.0), metallic=0.0, roughness=0.42)
     m["ztp_yellow"] = make_pbr_mat("PA_ZTP_Yellow_Plastic", (0.96, 0.80, 0.06, 1.0), metallic=0.0, roughness=0.36)
     m["palo_orange"] = make_pbr_mat("PA_Orange_Accent", (0.96, 0.28, 0.10, 1.0), metallic=0.05, roughness=0.36)
-    m["pcb_base"] = make_pbr_mat("PA_PCB_FR4_Edge", (0.04, 0.20, 0.12, 1.0), metallic=0.08, roughness=0.42)
-    m["ic_pkg"] = make_pbr_mat("PA_IC_Epoxy", (0.06, 0.065, 0.075, 1.0), metallic=0.05, roughness=0.38)
+    m["pcb_base"] = make_pbr_mat("PA_PCB_FR4_Edge", (0.025, 0.14, 0.08, 1.0), metallic=0.06, roughness=0.34, coat_weight=0.22)
+    m["ic_pkg"] = make_pbr_mat("PA_IC_Epoxy", (0.055, 0.060, 0.068, 1.0), metallic=0.05, roughness=0.36)
     m["ic_ihs"] = make_pbr_mat("PA_IC_Nickel_IHS", (0.72, 0.74, 0.77, 1.0), metallic=0.90, roughness=0.25)
-    m["ddr_pcb"] = make_pbr_mat("PA_DDR4_PCB", (0.05, 0.16, 0.10, 1.0), metallic=0.05, roughness=0.44)
+    m["ddr_pcb"] = make_pbr_mat("PA_DDR4_PCB", (0.03, 0.11, 0.065, 1.0), metallic=0.06, roughness=0.38, coat_weight=0.18)
     m["thermal_pad"] = make_pbr_mat("PA_Thermal_Pad_Blue", (0.24, 0.56, 0.82, 1.0), metallic=0.0, roughness=0.68)
+    m["mlcc_tan"] = make_pbr_mat("PA_SMD_MLCC_Tan", (0.62, 0.44, 0.24, 1.0), metallic=0.12, roughness=0.36)
+    m["cap_blue"] = make_pbr_mat("PA_Cap_Stripe_Blue", (0.10, 0.36, 0.86, 1.0), metallic=0.08, roughness=0.30)
+    m["cap_violet"] = make_pbr_mat("PA_Cap_Stripe_Violet", (0.44, 0.16, 0.72, 1.0), metallic=0.08, roughness=0.30)
+    m["hdr_white"] = make_pbr_mat("PA_Header_WhitePlastic", (0.90, 0.91, 0.92, 1.0), metallic=0.0, roughness=0.38)
 
     # Textured UV materials
     m["front_bezel_tex"] = make_pbr_mat(
@@ -184,7 +188,7 @@ def create_materials(imgs: dict[str, bpy.types.Image]) -> dict[str, bpy.types.Ma
         image=imgs.get("ztp_cap_albedo.png"),
     )
     m["pcb_chips_tex"] = make_pbr_mat(
-        "PA_PCB_Chips_UV", (1.0, 1.0, 1.0, 1.0), metallic=0.22, roughness=0.34,
+        "PA_PCB_Chips_UV", (1.0, 1.0, 1.0, 1.0), metallic=0.14, roughness=0.34, coat_weight=0.22,
         image=imgs.get("pcb_chips_albedo.png"),
     )
     m["chip_ihs_tex"] = make_pbr_mat(
@@ -798,28 +802,153 @@ def build_ssd_carrier(root: bpy.types.Object, mats: dict[str, bpy.types.Material
 
 
 def build_mainboard_pcb(root: bpy.types.Object, mats: dict[str, bpy.types.Material]) -> None:
+    """Dense enterprise NGFW motherboard populated with magnetics, PHYs, retimers, 18-phase VRMs,
+    polymer caps, SMD MLCC arrays, BMC/CPLD, quartz crystals, CR2032 holder, PWM fan headers,
+    dual copper PSU busbars, M.2 boot slot, JTAG header, and 8 Phillips mounting screws."""
     bm = bmesh.new()
-    mlist = [mats["pcb_base"], mats["ic_pkg"], mats["heatsink_alu"], mats["chassis_dark"], mats["gold_pins"]]
-    _add_box_to_bm(bm, (-0.012, -0.008, 0.0080), (0.404, 0.288, 0.0030), mat_idx=0, bevel=0.0004)
+    mlist = [
+        mats["pcb_base"],        # 0: dark emerald FR-4 edge
+        mats["ic_pkg"],          # 1: matte black IC epoxy / magnetics / DrMOS
+        mats["heatsink_alu"],    # 2: brushed aluminum caps / crystals / pins / screws
+        mats["chassis_dark"],    # 3: dark charcoal ferrite chokes / connector housings
+        mats["gold_pins"],       # 4: gold contact pins / card-edge fingers
+        mats["copper"],          # 5: solid +12V / GND copper power busbars
+        mats["mlcc_tan"],        # 6: SMD ceramic MLCC decoupling capacitors
+        mats["cap_blue"],        # 7: polymer cap blue polarity stripe
+        mats["cap_violet"],      # 8: polymer cap violet polarity stripe
+        mats["hdr_white"],       # 9: white 4-pin PWM fan headers
+        mats["palo_orange"],     # 10: blade fuse / accent
+    ]
+    z_pcb = 0.0097  # top surface of mainboard PCB
 
-    for i in range(8):
-        cx = -0.145 + i * 0.015
-        _add_box_to_bm(bm, (cx, 0.078, 0.0122), (0.009, 0.009, 0.0055), mat_idx=3, bevel=0.0004)
-        _add_cyl_to_bm(bm, (cx, 0.092, 0.0130), 0.0038, 0.0070, axis="Z", segments=12, mat_idx=2)
+    # Main FR-4 PCB slab (Z = 0.0066 to 0.0096)
+    _add_box_to_bm(bm, (-0.012, -0.008, 0.0081), (0.404, 0.288, 0.0030), mat_idx=0, bevel=0.0004)
 
+    def _add_poly_cap(cx: float, cy: float, r: float = 0.0034, h: float = 0.0072, stripe_idx: int = 7) -> None:
+        _add_cyl_to_bm(bm, (cx, cy, z_pcb + h * 0.5), r, h, axis="Z", segments=12, mat_idx=2)
+        # Colored polarity crescent cap on top
+        _add_box_to_bm(bm, (cx, cy + r * 0.35, z_pcb + h + 0.0002), (r * 1.45, r * 0.65, 0.0004), mat_idx=stripe_idx)
+        _add_box_to_bm(bm, (cx, cy, z_pcb + 0.0004), (r * 2.15, r * 2.15, 0.0008), mat_idx=3)
+
+    def _add_mlcc_row(x0: float, y0: float, dx: float, dy: float, count: int) -> None:
+        for i in range(count):
+            cx = x0 + i * dx
+            cy = y0 + i * dy
+            _add_box_to_bm(bm, (cx, cy, z_pcb + 0.0006), (0.0022, 0.0012, 0.0010), mat_idx=6)
+
+    # 1) 6x Dual-Port 10GBASE-T Magnetic Transformer Modules behind RJ-45 1-12
+    for mx in (-0.146, -0.131, -0.115, -0.100, -0.078, -0.063):
+        _add_box_to_bm(bm, (mx, -0.128, z_pcb + 0.0026), (0.0125, 0.0155, 0.0050), mat_idx=1, bevel=0.0003)
+        # Silver gull-wing solder pads along both sides
+        _add_box_to_bm(bm, (mx - 0.0066, -0.128, z_pcb + 0.0006), (0.0012, 0.0135, 0.0010), mat_idx=2)
+        _add_box_to_bm(bm, (mx + 0.0066, -0.128, z_pcb + 0.0006), (0.0012, 0.0135, 0.0010), mat_idx=2)
+
+    # 2) 3x Quad 10G Multi-Gig PHY ICs + 4x 25G/10G SFP28/SFP+ Retimer ICs
+    for px in (-0.130, -0.102, -0.074):
+        _add_box_to_bm(bm, (px, -0.108, z_pcb + 0.0014), (0.0145, 0.0145, 0.0026), mat_idx=1, bevel=0.0003)
+        _add_mlcc_row(px - 0.006, -0.098, 0.0032, 0.0, 5)
+    for rx in (-0.032, -0.006, 0.020, 0.046):
+        _add_box_to_bm(bm, (rx, -0.112, z_pcb + 0.0012), (0.0110, 0.0110, 0.0022), mat_idx=1, bevel=0.0002)
+        _add_mlcc_row(rx - 0.004, -0.121, 0.0028, 0.0, 4)
+
+    # 3) 12-Phase SoC VRM (chokes + DrMOS QFN + 14 aluminum solid polymer capacitors)
+    for i in range(12):
+        vx = -0.156 + i * 0.0118
+        # Chamfered dark ferrite power choke
+        _add_box_to_bm(bm, (vx, 0.086, z_pcb + 0.0028), (0.0082, 0.0082, 0.0054), mat_idx=3, bevel=0.0005)
+        # DrMOS QFN MOSFET right beside each choke
+        _add_box_to_bm(bm, (vx, 0.076, z_pcb + 0.0009), (0.0054, 0.0054, 0.0016), mat_idx=1)
+        # Solid polymer capacitor behind choke
+        _add_poly_cap(vx, 0.100, r=0.0032, h=0.0072, stripe_idx=(7 if i % 2 == 0 else 8))
+    # Extra input filter polymer caps + dense MLCC decoupling along SoC power rail
+    _add_poly_cap(-0.172, 0.090, r=0.0038, h=0.0080, stripe_idx=7)
+    _add_poly_cap(-0.172, 0.102, r=0.0038, h=0.0080, stripe_idx=7)
+    _add_mlcc_row(-0.148, 0.068, 0.0055, 0.0, 18)
+
+    # 4) 6-Phase Switch ASIC VRM (chokes + DrMOS + 10 polymer caps along left-mid edge)
     for i in range(6):
-        cx = -0.130 + i * 0.016
-        _add_box_to_bm(bm, (cx, -0.122, 0.0120), (0.0085, 0.0085, 0.0050), mat_idx=3)
-        _add_cyl_to_bm(bm, (cx + 0.004, -0.134, 0.0126), 0.0034, 0.0062, axis="Z", segments=10, mat_idx=2)
+        vy = -0.088 + i * 0.0128
+        _add_box_to_bm(bm, (-0.156, vy, z_pcb + 0.0026), (0.0080, 0.0080, 0.0050), mat_idx=3, bevel=0.0005)
+        _add_box_to_bm(bm, (-0.144, vy, z_pcb + 0.0009), (0.0052, 0.0052, 0.0016), mat_idx=1)
+        _add_poly_cap(-0.172, vy, r=0.0032, h=0.0068, stripe_idx=8)
+    for i in range(4):
+        _add_poly_cap(-0.130 + i * 0.011, -0.044, r=0.0030, h=0.0064, stripe_idx=7)
+    _add_mlcc_row(-0.132, -0.085, 0.0, 0.0052, 10)
+    _add_mlcc_row(-0.085, -0.048, 0.0050, 0.0, 12)
 
-    _add_cyl_to_bm(bm, (0.095, -0.055, 0.0118), 0.0105, 0.0045, axis="Z", segments=20, mat_idx=2)
-    _add_box_to_bm(bm, (0.132, 0.012, 0.0145), (0.115, 0.016, 0.010), mat_idx=3)
-    _add_box_to_bm(bm, (0.132, 0.020, 0.0145), (0.105, 0.002, 0.006), mat_idx=4)
-    for ix, iy, sx, sy in [(0.075, -0.095, 0.024, 0.024), (0.125, -0.092, 0.018, 0.018), (0.055, 0.068, 0.020, 0.020)]:
-        _add_box_to_bm(bm, (ix, iy, 0.0112), (sx, sy, 0.0034), mat_idx=1, bevel=0.0003)
+    # 5) Board Management (BMC U10), Lattice CPLD (U11), 2x Quartz Crystals, 2x SOIC-8 Boot Flash
+    for bx, by, bs in [(0.078, -0.082, 0.019), (0.116, -0.080, 0.016)]:
+        _add_box_to_bm(bm, (bx, by, z_pcb + 0.0014), (bs, bs, 0.0026), mat_idx=1, bevel=0.0003)
+        # Silver QFP gull-wing lead strips on all 4 sides
+        _add_box_to_bm(bm, (bx, by + bs * 0.52, z_pcb + 0.0005), (bs * 0.85, 0.0012, 0.0008), mat_idx=2)
+        _add_box_to_bm(bm, (bx, by - bs * 0.52, z_pcb + 0.0005), (bs * 0.85, 0.0012, 0.0008), mat_idx=2)
+        _add_box_to_bm(bm, (bx - bs * 0.52, by, z_pcb + 0.0005), (0.0012, bs * 0.85, 0.0008), mat_idx=2)
+        _add_box_to_bm(bm, (bx + bs * 0.52, by, z_pcb + 0.0005), (0.0012, bs * 0.85, 0.0008), mat_idx=2)
+    # 2x Silver-can quartz crystal oscillators (25MHz & 156.25MHz)
+    _add_box_to_bm(bm, (0.062, -0.056, z_pcb + 0.0012), (0.0068, 0.0044, 0.0022), mat_idx=2, bevel=0.0003)
+    _add_box_to_bm(bm, (0.102, -0.104, z_pcb + 0.0012), (0.0068, 0.0044, 0.0022), mat_idx=2, bevel=0.0003)
+    # 2x SOIC-8 SPI Boot Flash chips
+    for fx, fy in [(0.056, -0.082), (0.056, -0.094)]:
+        _add_box_to_bm(bm, (fx, fy, z_pcb + 0.0010), (0.0062, 0.0048, 0.0018), mat_idx=1)
+        _add_box_to_bm(bm, (fx, fy + 0.0028, z_pcb + 0.0005), (0.0052, 0.0008, 0.0007), mat_idx=2)
+        _add_box_to_bm(bm, (fx, fy - 0.0028, z_pcb + 0.0005), (0.0052, 0.0008, 0.0007), mat_idx=2)
+
+    # 6) CR2032 CMOS Coin-Cell Battery seated inside black circular holder with metallic spring clip
+    bx_bat, by_bat = 0.085, -0.035
+    _add_cyl_to_bm(bm, (bx_bat, by_bat, z_pcb + 0.0024), 0.0124, 0.0046, axis="Z", segments=20, mat_idx=3)
+    _add_cyl_to_bm(bm, (bx_bat, by_bat, z_pcb + 0.0038), 0.0102, 0.0032, axis="Z", segments=20, mat_idx=2)
+    _add_box_to_bm(bm, (bx_bat + 0.007, by_bat, z_pcb + 0.0056), (0.011, 0.0032, 0.0008), mat_idx=2)  # retention clip
+    _add_box_to_bm(bm, (bx_bat - 0.012, by_bat, z_pcb + 0.0028), (0.0035, 0.0070, 0.0052), mat_idx=3)  # tab catch
+
+    # 7) 3x White 4-pin PWM Fan Headers along rear edge facing the 3 cooling fans
+    for fx in (-0.158, -0.088, -0.018):
+        _add_box_to_bm(bm, (fx, 0.122, z_pcb + 0.0034), (0.0125, 0.0068, 0.0066), mat_idx=9)
+        _add_box_to_bm(bm, (fx, 0.1195, z_pcb + 0.0062), (0.0125, 0.0014, 0.0032), mat_idx=9)  # polarity key wall
+        for p in range(4):
+            _add_box_to_bm(bm, (fx - 0.00375 + p * 0.0025, 0.122, z_pcb + 0.0058), (0.0007, 0.0007, 0.0042), mat_idx=4)
+
+    # 8) PSU Power Distribution Backplane: 2x card-edge connectors + dual copper +12V/GND busbars + blade fuse + bulk caps
+    for px in (0.092, 0.162):
+        _add_box_to_bm(bm, (px, 0.016, z_pcb + 0.0055), (0.054, 0.014, 0.011), mat_idx=3, bevel=0.0004)
+        _add_box_to_bm(bm, (px, 0.023, z_pcb + 0.0055), (0.048, 0.0018, 0.0065), mat_idx=4)
+    # 2x thick solid copper power busbars (+12V and GND) routing from PSU connectors into board
+    _add_box_to_bm(bm, (0.115, 0.002, z_pcb + 0.0022), (0.118, 0.0045, 0.0036), mat_idx=5, bevel=0.0003)
+    _add_box_to_bm(bm, (0.115, -0.006, z_pcb + 0.0022), (0.118, 0.0045, 0.0036), mat_idx=5, bevel=0.0003)
+    # High-current blade fuse + 4x bulk input polymer capacitors
+    _add_box_to_bm(bm, (0.155, -0.022, z_pcb + 0.0038), (0.016, 0.0058, 0.0072), mat_idx=10, bevel=0.0004)
+    for cx in (0.118, 0.130, 0.142, 0.154):
+        _add_poly_cap(cx, -0.036, r=0.0042, h=0.0088, stripe_idx=7)
+
+    # 9) Internal M.2 Boot Storage Slot (2280 module) + Front SSD SATA/NVMe Header + 10-pin Gold JTAG Header
+    _add_box_to_bm(bm, (0.148, -0.052, z_pcb + 0.0024), (0.023, 0.0065, 0.0046), mat_idx=3)  # M.2 connector
+    _add_box_to_bm(bm, (0.148, -0.082, z_pcb + 0.0036), (0.022, 0.056, 0.0014), mat_idx=0)  # M.2 PCB
+    _add_box_to_bm(bm, (0.148, -0.072, z_pcb + 0.0048), (0.014, 0.018, 0.0014), mat_idx=1)  # NAND package
+    _add_box_to_bm(bm, (0.148, -0.094, z_pcb + 0.0048), (0.011, 0.011, 0.0014), mat_idx=1)  # controller
+    _add_cyl_to_bm(bm, (0.148, -0.110, z_pcb + 0.0028), 0.0026, 0.0045, axis="Z", segments=10, mat_idx=2)  # standoff
+    # Front SSD SATA/NVMe backplane header
+    _add_box_to_bm(bm, (0.168, -0.122, z_pcb + 0.0034), (0.026, 0.008, 0.0066), mat_idx=3)
+    _add_box_to_bm(bm, (0.168, -0.126, z_pcb + 0.0034), (0.022, 0.0015, 0.0035), mat_idx=4)
+    # 10-pin (2x5) Gold JTAG/UART Header
+    _add_box_to_bm(bm, (0.042, 0.096, z_pcb + 0.0020), (0.014, 0.0065, 0.0038), mat_idx=3)
+    for row in (-0.0014, 0.0014):
+        for col in range(5):
+            _add_box_to_bm(bm, (0.037 + col * 0.0025, 0.096 + row, z_pcb + 0.0052), (0.0007, 0.0007, 0.0045), mat_idx=4)
+
+    # 10) 8x Steel Phillips-Head Mounting Screws seated precisely on the 8 gold ENIG mounting holes
+    mount_holes = [
+        (-0.198, 0.120), (-0.012, 0.122), (0.174, 0.120),
+        (-0.198, -0.136), (-0.012, -0.136), (0.174, -0.136),
+        (-0.198, 0.000), (0.048, -0.004),
+    ]
+    for mx, my in mount_holes:
+        _add_cyl_to_bm(bm, (mx, my, z_pcb + 0.0011), 0.0032, 0.0020, axis="Z", segments=12, mat_idx=2)
+        # Tiny cross slot indentation visual accent on top of screw head
+        _add_box_to_bm(bm, (mx, my, z_pcb + 0.00215), (0.0034, 0.0006, 0.0003), mat_idx=3)
+        _add_box_to_bm(bm, (mx, my, z_pcb + 0.00215), (0.0006, 0.0034, 0.0003), mat_idx=3)
 
     _finalize_bm_mesh("PA_Mainboard_PCB_Mesh", bm, mlist, root)
 
+    # High-res dark-emerald FR-4 PCB top surface (X=[-0.213..+0.189], Y=[-0.151..+0.135])
     add_uv_quad(
         "PA_Mainboard_PCB_Traces",
         root,
@@ -833,19 +962,47 @@ def build_mainboard_pcb(root: bpy.types.Object, mats: dict[str, bpy.types.Materi
 
 
 def build_security_soc(root: bpy.types.Object, mats: dict[str, bpy.types.Material]) -> None:
+    """PAN-SP3-3410 12-Core NGFW SoC + 4x realistic DDR4 ECC RDIMMs (with white ejector latches,
+    individual DRAM ICs, gold edge fingers, & slim anodized heatspreaders) + TPM 2.0."""
     bm = bmesh.new()
-    mlist = [mats["pcb_base"], mats["ic_ihs"], mats["ddr_pcb"], mats["ic_pkg"], mats["gold_pins"], mats["chassis_dark"]]
+    mlist = [
+        mats["pcb_base"],        # 0: BGA substrate
+        mats["ic_ihs"],          # 1: nickel IHS
+        mats["ddr_pcb"],         # 2: DDR4 dark green PCB
+        mats["ic_pkg"],          # 3: black DRAM ICs / TPM
+        mats["gold_pins"],       # 4: DDR4 gold edge fingers
+        mats["chassis_dark"],    # 5: black DIMM sockets
+        mats["hdr_white"],       # 6: white DIMM ejector latches
+        mats["heatsink_black"],  # 7: slim dark-anodized DDR4 heatspreader strip
+        mats["mlcc_tan"],        # 8: BGA decoupling MLCCs
+    ]
     cx, cy = -0.045, 0.022
 
+    # BGA package substrate + SMD MLCC decoupling ring + nickel-plated IHS heatspreader
     _add_box_to_bm(bm, (cx, cy, 0.0114), (0.062, 0.056, 0.0030), mat_idx=0, bevel=0.0004)
     _add_box_to_bm(bm, (cx, cy, 0.0148), (0.054, 0.048, 0.0040), mat_idx=1, bevel=0.0008)
+    for k in range(6):
+        _add_box_to_bm(bm, (cx - 0.020 + k * 0.008, cy + 0.0265, 0.0132), (0.0024, 0.0014, 0.0010), mat_idx=8)
+        _add_box_to_bm(bm, (cx - 0.020 + k * 0.008, cy - 0.0265, 0.0132), (0.0024, 0.0014, 0.0010), mat_idx=8)
 
+    # 4x Realistic DDR4 ECC RDIMM modules (2 left, 2 right)
     for dx in (-0.056, -0.046, 0.046, 0.056):
-        _add_box_to_bm(bm, (cx + dx, cy, 0.0125), (0.0055, 0.088, 0.0055), mat_idx=5)
-        _add_box_to_bm(bm, (cx + dx, cy, 0.0175), (0.0022, 0.084, 0.0095), mat_idx=2)
-        for ky in (-0.030, -0.015, 0.0, 0.015, 0.030):
-            _add_box_to_bm(bm, (cx + dx, cy + ky, 0.0175), (0.0036, 0.011, 0.0072), mat_idx=3)
+        sx = cx + dx
+        # Black DIMM socket body
+        _add_box_to_bm(bm, (sx, cy, 0.0124), (0.0056, 0.092, 0.0054), mat_idx=5)
+        # White ejector latches at both ends of every DIMM socket
+        for end_y in (-0.0475, 0.0475):
+            _add_box_to_bm(bm, (sx, cy + end_y, 0.0168), (0.0050, 0.0036, 0.0096), mat_idx=6, bevel=0.0003)
+        # DDR4 PCB stick + gold edge contact strip along bottom
+        _add_box_to_bm(bm, (sx, cy, 0.0182), (0.0016, 0.086, 0.0108), mat_idx=2)
+        _add_box_to_bm(bm, (sx, cy, 0.0134), (0.0020, 0.084, 0.0016), mat_idx=4)
+        # Slim dark-anodized top heatspreader rail
+        _add_box_to_bm(bm, (sx, cy, 0.0234), (0.0028, 0.085, 0.0020), mat_idx=7)
+        # 8 individual black ECC DRAM IC chips on each side of stick
+        for ky in (-0.036, -0.026, -0.016, -0.006, 0.006, 0.016, 0.026, 0.036):
+            _add_box_to_bm(bm, (sx, cy + ky, 0.0184), (0.0032, 0.0074, 0.0068), mat_idx=3)
 
+    # Dedicated TPM 2.0 Security Module + Crypto Co-processor
     _add_box_to_bm(bm, (cx + 0.072, cy - 0.028, 0.0118), (0.014, 0.014, 0.0034), mat_idx=3, bevel=0.0003)
     _add_box_to_bm(bm, (cx + 0.072, cy + 0.022, 0.0118), (0.018, 0.018, 0.0036), mat_idx=3, bevel=0.0003)
 

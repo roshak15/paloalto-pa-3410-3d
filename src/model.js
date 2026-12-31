@@ -8,7 +8,7 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { PARTS_DATA, LED_MATERIALS } from "../hardware_data.js";
 
-const GLB_URL = "./assets/paloalto_pa3410.glb?v=2";
+const GLB_URL = "./assets/paloalto_pa3410.glb?v=3";
 const BASIS_TRANSCODER_PATH =
   "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/";
 

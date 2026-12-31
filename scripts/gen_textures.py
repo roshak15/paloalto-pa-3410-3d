@@ -254,55 +254,206 @@ def gen_ztp_cap() -> Path:
 
 
 def gen_pcb_chips() -> Path:
+    """2048x2048 enterprise NGFW motherboard + chip IHS atlas:
+    - y in [716..2048]: PA-3410 Mainboard FR-4 PCB mapped to X=[-0.213..+0.189], Y=[-0.151..+0.135]
+    - Top 3 UV islands (y in [40..655]): PAN-SP3-3410 SoC IHS, PAN-SW26X Switch ASIC, 480GB SSD
+    """
     W, H = 2048, 2048
-    img = Image.new("RGB", (W, H), (14, 58, 38))
+    # Deep server-grade dark-emerald soldermask
+    img = Image.new("RGB", (W, H), (10, 48, 30))
     draw = ImageDraw.Draw(img)
 
-    rng = random.Random(423410)
-    for i in range(0, W, 16):
-        draw.line([(i, 700), (i, H)], fill=(18, 70, 46), width=1)
-    for j in range(700, H, 16):
-        draw.line([(0, j), (W, j)], fill=(18, 70, 46), width=1)
+    def _pcb_px(x_m: float, y_m: float) -> tuple[int, int]:
+        u = (x_m - (-0.213)) / 0.402
+        v = (y_m - (-0.151)) / 0.286
+        px = int(round(max(0.0, min(1.0, u)) * W))
+        py = int(round(2048 - max(0.0, min(1.0, v)) * (2048 - 716)))
+        return px, py
 
-    trace_c = (38, 122, 76)
-    gold_c = (212, 175, 72)
+    rng = random.Random(341026)
+
+    # 1) Copper-pour ground plane polygons with crisp dark soldermask clearances
+    pour_c = (14, 62, 39)
+    clear_c = (8, 36, 22)
+    pours = [
+        (-0.206, -0.144, -0.020, 0.128),
+        (-0.014, -0.144, 0.056, 0.128),
+        (0.062, -0.144, 0.182, 0.008),
+        (0.062, 0.014, 0.182, 0.128),
+    ]
+    for x0, y0, x1, y1 in pours:
+        p0 = _pcb_px(x0, y1)
+        p1 = _pcb_px(x1, y0)
+        draw.rounded_rectangle([p0[0], p0[1], p1[0], p1[1]], radius=14, fill=pour_c, outline=clear_c, width=4)
+
+    # Subtle woven FR-4 fiberglass micro-texture
+    for yy in range(720, H, 12):
+        draw.line([(0, yy), (W, yy)], fill=(12, 54, 34), width=1)
+
+    trace_c = (28, 98, 58)
+    trace_hi = (36, 118, 70)
+    gold_c = (218, 178, 68)
+    gold_ring = (238, 206, 108)
     silk_c = (224, 232, 226)
-    for bus in range(18):
-        x_start = 120 + bus * 92
-        y_start = 1920
-        y_mid = 1480 + (bus % 4) * 35
-        x_end = x_start + rng.randint(-120, 120)
-        for lane in range(4):
-            off = lane * 7
-            draw.line(
-                [(x_start + off, y_start), (x_start + off, y_mid), (x_end + off, y_mid - 160), (x_end + off, 920)],
-                fill=trace_c,
-                width=2,
-            )
 
-    for lane in range(28):
-        yy = 960 + lane * 14
-        draw.line([(160, yy), (1680, yy)], fill=(32, 108, 68), width=2)
+    def _draw_45_bus(x0: float, y0: float, x1: float, y1: float, lanes: int = 4, pitch_px: int = 6, color=trace_c) -> None:
+        sx, sy = _pcb_px(x0, y0)
+        ex, ey = _pcb_px(x1, y1)
+        dx = ex - sx
+        dy = ey - sy
+        for k in range(lanes):
+            off = (k - (lanes - 1) * 0.5) * pitch_px
+            if abs(dy) >= abs(dx):
+                mid_y = sy + int(dy * 0.45)
+                diag = min(abs(dx), int(abs(dy) * 0.25))
+                s_dx = 1 if dx >= 0 else -1
+                s_dy = 1 if dy >= 0 else -1
+                pts = [
+                    (sx + off, sy),
+                    (sx + off, mid_y),
+                    (sx + off + s_dx * diag, mid_y + s_dy * diag),
+                    (ex + off, mid_y + s_dy * diag),
+                    (ex + off, ey),
+                ]
+            else:
+                mid_x = sx + int(dx * 0.45)
+                diag = min(abs(dy), int(abs(dx) * 0.25))
+                s_dx = 1 if dx >= 0 else -1
+                s_dy = 1 if dy >= 0 else -1
+                pts = [
+                    (sx, sy + off),
+                    (mid_x, sy + off),
+                    (mid_x + s_dx * diag, sy + off + s_dy * diag),
+                    (mid_x + s_dx * diag, ey + off),
+                    (ex, ey + off),
+                ]
+            draw.line(pts, fill=color, width=2)
 
-    for _ in range(420):
-        vx = rng.randint(60, W - 60)
-        vy = rng.randint(740, H - 60)
-        r = rng.choice([3, 4, 5])
-        draw.ellipse([vx - r, vy - r, vx + r, vy + r], fill=gold_c, outline=(18, 52, 34))
+    def _draw_serpentine(x0: float, y0: float, x1: float, y1: float, lanes: int = 6) -> None:
+        sx, sy = _pcb_px(x0, y0)
+        ex, ey = _pcb_px(x1, y1)
+        for k in range(lanes):
+            yy = sy + int((ey - sy) * (k / max(1, lanes - 1)))
+            pts = [(sx, yy)]
+            steps = 7
+            step_x = (ex - sx) / steps
+            amp = 7 if k % 2 == 0 else -7
+            for s in range(1, steps):
+                cx = int(sx + s * step_x)
+                pts.append((cx - 4, yy))
+                pts.append((cx - 2, yy + amp))
+                pts.append((cx + 2, yy + amp))
+                pts.append((cx + 4, yy))
+            pts.append((ex, yy))
+            draw.line(pts, fill=trace_hi, width=2)
 
-    for mx, my in [(110, 790), (1930, 790), (110, 1960), (1930, 1960), (1024, 790), (1024, 1960), (540, 1380), (1500, 1380)]:
-        draw.ellipse([mx - 26, my - 26, mx + 26, my + 26], fill=gold_c, outline=(235, 205, 110), width=3)
-        draw.ellipse([mx - 12, my - 12, mx + 12, my + 12], fill=(22, 26, 30))
+    # 2) Realistic Signal Routing Buses:
+    # Front RJ-45 -> Magnetics -> Multi-Gig PHYs -> Switch ASIC (U2)
+    for xm in (-0.146, -0.131, -0.115, -0.100, -0.078, -0.063):
+        _draw_45_bus(xm, -0.148, xm * 0.92, -0.112, lanes=4, pitch_px=5, color=trace_c)
+    for xm in (-0.130, -0.102, -0.074):
+        _draw_45_bus(xm, -0.106, -0.055 + (xm + 0.102) * 0.45, -0.082, lanes=6, pitch_px=5, color=trace_hi)
 
-    f_silk = _font(FONT_MONO, 24)
-    f_silk_lg = _font(FONT_BOLD, 34)
-    draw.text((120, 740), "PALO ALTO NETWORKS  PA-3410 MAINBOARD  REV 4.2  PCA-910-003410", fill=silk_c, font=f_silk_lg)
-    draw.text((120, 1890), "U1: PAN-SP3-3410 (3MP+9DP)   |   U2: PAN-SW26X 25G/10G   |   J1-J26 FRONT I/O", fill=silk_c, font=f_silk)
-    draw.rectangle([160, 860, 920, 1340], outline=silk_c, width=3)
-    draw.text((180, 872), "SECURITY SoC ZONE (12-CORE NGFW + 4x DDR4)", fill=silk_c, font=f_silk)
-    draw.rectangle([160, 1400, 920, 1820], outline=silk_c, width=3)
-    draw.text((180, 1412), "SWITCH ASIC + MULTI-GIG PHY ZONE", fill=silk_c, font=f_silk)
+    # Front SFP+/SFP28 -> Retimers -> Switch ASIC (U2)
+    for xm in (-0.032, -0.006, 0.020, 0.046):
+        _draw_45_bus(xm, -0.148, xm, -0.112, lanes=4, pitch_px=5, color=trace_c)
+        _draw_45_bus(xm, -0.108, -0.040 + (xm + 0.01) * 0.25, -0.078, lanes=5, pitch_px=5, color=trace_hi)
 
+    # Switch ASIC (U2) <-> Security SoC (U1) high-speed Interlaken / PCIe Gen4 bus
+    _draw_45_bus(-0.070, -0.056, -0.065, -0.006, lanes=8, pitch_px=6, color=trace_hi)
+    _draw_45_bus(-0.040, -0.056, -0.028, -0.006, lanes=8, pitch_px=6, color=trace_hi)
+
+    # Security SoC (U1) <-> 4x DDR4 ECC DIMMs serpentine length-matched buses
+    _draw_serpentine(-0.096, 0.000, -0.074, 0.044, lanes=8)
+    _draw_serpentine(-0.016, 0.000, 0.008, 0.044, lanes=8)
+
+    # SoC <-> BMC / Management / M.2 / SSD buses
+    _draw_45_bus(-0.015, 0.015, 0.075, -0.025, lanes=5, pitch_px=6, color=trace_c)
+    _draw_45_bus(0.085, -0.045, 0.148, -0.082, lanes=4, pitch_px=6, color=trace_c)
+    _draw_45_bus(-0.155, 0.095, -0.045, 0.050, lanes=6, pitch_px=8, color=(24, 86, 52))
+
+    # 3) Dense ENIG Gold Micro-Via Stitching Rows along high-speed buses & BGA perimeters
+    def _via_row(x0: float, y0: float, x1: float, y1: float, n: int) -> None:
+        for i in range(n):
+            t = i / max(1, n - 1)
+            vx, vy = _pcb_px(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+            draw.ellipse([vx - 3, vy - 3, vx + 3, vy + 3], fill=gold_c)
+            draw.ellipse([vx - 1, vy - 1, vx + 1, vy + 1], fill=(12, 32, 20))
+
+    # Perimeter via stitching around SoC (U1) & Switch ASIC (U2) & ground plane edges
+    _via_row(-0.082, -0.012, -0.008, -0.012, 16)
+    _via_row(-0.082, 0.056, -0.008, 0.056, 16)
+    _via_row(-0.084, -0.104, -0.026, -0.104, 14)
+    _via_row(-0.084, -0.052, -0.026, -0.052, 14)
+    _via_row(-0.195, -0.142, 0.165, -0.142, 36)
+    _via_row(-0.195, 0.126, 0.165, 0.126, 36)
+    _via_row(0.058, -0.132, 0.058, 0.118, 28)
+
+    # Scatter subtle ENIG thermal/ground vias across pours
+    for _ in range(340):
+        vx = rng.randint(48, W - 48)
+        vy = rng.randint(740, H - 36)
+        draw.ellipse([vx - 2, vy - 2, vx + 2, vy + 2], fill=gold_c)
+
+    # 4) 8x Gold ENIG Mounting Holes (matching exact 3D Phillips screws in build_pa3410_assets.py)
+    mount_holes = [
+        (-0.198, 0.120), (-0.012, 0.122), (0.174, 0.120),
+        (-0.198, -0.136), (-0.012, -0.136), (0.174, -0.136),
+        (-0.198, 0.000), (0.048, -0.004),
+    ]
+    for mx, my in mount_holes:
+        px, py = _pcb_px(mx, my)
+        draw.ellipse([px - 22, py - 22, px + 22, py + 22], fill=gold_c, outline=gold_ring, width=3)
+        for k in range(8):
+            ang = k * math.pi / 4.0
+            sx = px + int(16 * math.cos(ang))
+            sy = py + int(16 * math.sin(ang))
+            draw.ellipse([sx - 2, sy - 2, sx + 2, sy + 2], fill=(16, 40, 26))
+        draw.ellipse([px - 10, py - 10, px + 10, py + 10], fill=(16, 20, 24))
+
+    # 5) Authentic Micro-Silkscreen Engineering Markings & Fiducials (NO cartoonish zone boxes!)
+    f_silk_sm = _font(FONT_MONO, 17)
+    f_silk_xs = _font(FONT_MONO, 13)
+    f_lbl_hdr = _font(FONT_BOLD, 16)
+
+    silk_marks = [
+        (-0.076, 0.056, "U1 PAN-SP3-3410"),
+        (-0.082, -0.050, "U2 PAN-SW26X"),
+        (-0.136, -0.096, "U3 PHY"), (-0.108, -0.096, "U4 PHY"), (-0.080, -0.096, "U5 PHY"),
+        (-0.036, -0.098, "U6"), (-0.010, -0.098, "U7"), (0.016, -0.098, "U8"),
+        (-0.155, 0.114, "VRM_SOC  L1-L12  C1-C28"),
+        (-0.188, -0.020, "VRM_SW  L13-L18"),
+        (-0.166, 0.130, "J_FAN1"), (-0.096, 0.130, "J_FAN2"), (-0.026, 0.130, "J_FAN3"),
+        (0.086, 0.032, "J_PSU2"), (0.150, 0.032, "J_PSU1"),
+        (0.076, -0.020, "BT1 CR2032"),
+        (0.068, -0.072, "U10 BMC"), (0.110, -0.072, "U11 CPLD"),
+        (0.056, -0.048, "Y1 25MHz"), (0.096, -0.098, "Y2 156.25MHz"),
+        (0.138, -0.068, "J_M2 BOOT"), (0.154, -0.132, "J_SSD"),
+        (0.032, 0.112, "JTAG1"),
+        (-0.194, 0.074, "PCA-910-003410 REV 4.2"),
+        (-0.194, 0.060, "UL E248192  94V-0  RoHS Pb-FREE"),
+    ]
+    for xm, ym, txt in silk_marks:
+        px, py = _pcb_px(xm, ym)
+        draw.text((px, py), txt, fill=silk_c, font=f_silk_xs)
+
+    # Fiducial crosshairs
+    for fx, fy in [(-0.192, -0.110), (0.172, 0.096)]:
+        px, py = _pcb_px(fx, fy)
+        draw.ellipse([px - 10, py - 10, px + 10, py + 10], outline=silk_c, width=2)
+        draw.ellipse([px - 4, py - 4, px + 4, py + 4], fill=gold_c)
+
+    # Realistic white PCA barcode serial label sticker on right-front edge
+    st0 = _pcb_px(0.072, -0.116)
+    st1 = _pcb_px(0.140, -0.138)
+    draw.rounded_rectangle([st0[0], st0[1], st1[0], st1[1]], radius=5, fill=(242, 244, 246), outline=(140, 146, 154), width=2)
+    draw.text((st0[0] + 10, st0[1] + 6), "PALO ALTO PCA-3410-B", fill=(24, 28, 34), font=f_lbl_hdr)
+    for b in range(42):
+        bw = 2 if (b * 7) % 3 else 4
+        draw.rectangle([st0[0] + 10 + b * 7, st0[1] + 28, st0[0] + 10 + b * 7 + bw, st1[1] - 24], fill=(20, 24, 28))
+    draw.text((st0[0] + 10, st1[1] - 20), "S/N: 023401008492-MB42", fill=(45, 50, 58), font=f_silk_sm)
+
+    # --- Top 3 UV Islands (exact unchanged coordinates for SoC, Switch ASIC, 480GB SSD) ---
     soc_box = [40, 40, 980, 655]
     draw.rounded_rectangle(soc_box, radius=24, fill=(178, 184, 192), outline=(110, 116, 124), width=8)
     draw.rounded_rectangle([68, 68, 952, 627], radius=16, fill=(192, 198, 206), outline=(140, 146, 154), width=4)
