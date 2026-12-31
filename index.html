@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Palo Alto Networks PA-3410 — Interaktivní 3D Hardware &amp; Teardown</title>
+  <meta
+    name="description"
+    content="Interaktivní 3D teardown a hardwarový simulátor firewallu Palo Alto Networks PA-3410 (1RU ML-Powered NGFW, 12 jader SP3, 2×450W PSU, 480 GB SSD)."
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b111d'/%3E%3Crect x='6' y='9' width='5' height='14' rx='1.5' fill='%23fa582d'/%3E%3Crect x='13.5' y='6' width='5' height='20' rx='1.5' fill='%23ff7b54'/%3E%3Crect x='21' y='9' width='5' height='14' rx='1.5' fill='%23fa582d'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" aria-label="Interaktivní 3D model firewallu Palo Alto Networks PA-3410"></canvas>
+
+    <!-- 3D Projected Hotspots Layer -->
+    <div id="hotspots-layer" aria-label="Popisky dílů ve 3D"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay">
+      <div class="loader-card">
+        <div class="spinner"></div>
+        <div class="loader-title">Načítám 3D model…</div>
+        <div class="loader-sub">Palo Alto Networks PA-3410 (1RU NGFW)</div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="progress-text" class="progress-text">0 %</div>
+      </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="brand-text">
+          <h1>Palo Alto Networks PA-3410</h1>
+          <span class="subtitle">1RU ML-Powered NGFW • 12 jader SP3 (3 MP / 9 DP) • 14 Gbps FW</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="quality-select-wrap" title="Kvalita WebGL vykreslování">
+          <label for="quality-select" class="sr-only">Kvalita vykreslování</label>
+          <select id="quality-select" class="select-chip" aria-label="Kvalita vykreslování">
+            <option value="high">Crisp 2x</option>
+            <option value="medium">Balanced</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+
+        <button id="btn-sp3" class="btn-chip btn-accent" type="button" title="Zobrazit blokové schéma SP3 architektury a mapu portů 1–14">
+          SP3 Architektura
+        </button>
+
+        <button id="btn-gallery" class="btn-chip" type="button" title="Zobrazit Blender Cycles rendery a 360° video">
+          Rendery &amp; 360°
+        </button>
+
+        <button id="btn-audio" class="btn-chip" type="button" aria-pressed="false" title="Zapnout/vypnout zvuk ventilátorů a mechanických kliknutí (výchozí: Vyp)">
+          Zvuk: Vyp
+        </button>
+
+        <a
+          class="btn-chip hide-mobile"
+          href="https://docs.paloaltonetworks.com/hardware/pa-3400-hardware-reference"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Otevřít oficiální dokumentaci Palo Alto Networks PA-3400 Series"
+        >
+          TechDocs ↗
+        </a>
+
+        <button id="btn-sidebar-toggle" class="btn-icon" type="button" aria-label="Zobrazit nebo skrýt inspektor" title="Inspektor &amp; díly">
+          <span id="sidebar-toggle-icon">☰</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Right Inspector Sidebar (collapsible bottom-sheet on mobile <= 900px) -->
+    <aside id="sidebar" class="sidebar glass">
+      <div class="sidebar-mobile-header">
+        <span class="sidebar-mobile-title">PA-3410 Inspektor &amp; díly (12)</span>
+        <button id="btn-sidebar-close" class="btn-icon" type="button" aria-label="Zavřít inspektor">✕</button>
+      </div>
+
+      <!-- Selected Part Detail Card -->
+      <section class="detail-card" id="detail-card">
+        <div class="detail-badge-row">
+          <span id="detail-index" class="detail-badge">1</span>
+          <span id="detail-category" class="detail-category">Vyber díl ve 3D nebo seznamu</span>
+        </div>
+        <h2 id="detail-title">Palo Alto Networks PA-3410</h2>
+        <p id="detail-desc" class="detail-desc">
+          Otáčej 1RU firewall myší nebo prstem, posuvníkem dole ho rozlož do Servisního (35 %) nebo Exploded View a klikni na libovolný z 12 dílů.
+        </p>
+        <ul id="detail-specs" class="detail-specs"></ul>
+        <div id="detail-actions" class="detail-actions hidden">
+          <button id="btn-focus-part" class="btn-small" type="button">Zaměřit kamerou</button>
+          <button id="btn-toggle-part" class="btn-small btn-secondary" type="button">Skrýt díl</button>
+        </div>
+      </section>
+
+      <!-- Firewall Scenario Switcher & Compact Live Telemetry -->
+      <section class="sim-card" aria-label="Simulace provozu firewallu">
+        <div class="section-header">
+          <h3>Provozní scénář</h3>
+          <span id="sim-status-pill" class="status-pill status-ok">OK</span>
+        </div>
+        <div class="scenario-grid" id="scenario-buttons" role="group" aria-label="Výběr scénáře">
+          <button class="btn-scenario active" type="button" data-scenario="normal">Normal HA Active</button>
+          <button class="btn-scenario" type="button" data-scenario="ztp">ZTP Provisioning</button>
+          <button class="btn-scenario" type="button" data-scenario="psu2_fail">PSU2 Failover Test</button>
+          <button class="btn-scenario" type="button" data-scenario="fan_fault">Fan Fault</button>
+        </div>
+        <div id="fan-fault-sub" class="fan-fault-sub hidden">
+          <span>Počet vadných ventilátorů:</span>
+          <div class="fan-toggle-group">
+            <button id="btn-fan-1" class="btn-mini active" type="button" data-fans="1">1× (Varování)</button>
+            <button id="btn-fan-2" class="btn-mini" type="button" data-fans="2">2× (Shutdown)</button>
+          </div>
+        </div>
+        <p id="sim-summary" class="sim-summary">
+          Aktivní HA uzel • 1+1 450W load-sharing • 3/3 ventilátory OK
+        </p>
+
+        <!-- Compact Live Telemetry Bar -->
+        <div class="telemetry-bar" aria-label="Živá telemetrie">
+          <div class="tele-cell">
+            <span class="tele-label">Příkon</span>
+            <span id="tele-power" class="tele-val">133 W</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">PS1 / PS2</span>
+            <span id="tele-psu" class="tele-val">50 / 50 %</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">Teplota</span>
+            <span id="tele-temp" class="tele-val">34.0 °C</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">Ventilátory</span>
+            <span id="tele-rpm" class="tele-val">5 400 RPM</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12-Part Interactive List -->
+      <section class="parts-section">
+        <div class="section-header">
+          <h3>Díly modelu (12)</h3>
+          <button id="btn-show-all" class="btn-link" type="button">Zobrazit vše</button>
+        </div>
+        <div id="parts-list" class="parts-list" role="list"></div>
+      </section>
+
+      <!-- Quick Datasheet Specs -->
+      <section class="quick-specs" aria-label="Klíčové parametry PA-3410">
+        <div class="spec-grid">
+          <div class="spec-item">
+            <span class="spec-label">Firewall (AppMix)</span>
+            <span class="spec-value">14 Gbps FW</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Threat Prevention</span>
+            <span class="spec-value">7.5 Gbps TP</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">SP3 Procesor</span>
+            <span class="spec-value">12 jader (3MP/9DP)</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Disk &amp; Napájení</span>
+            <span class="spec-value">480 GB SSD • 2×450W</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Bottom Controls Dock -->
+    <div class="dock glass">
+      <div class="dock-row explode-row">
+        <div class="explode-presets">
+          <button id="btn-assembled" class="btn-preset active" type="button">Složený</button>
+          <button id="btn-service" class="btn-preset" type="button">Servisní 35 %</button>
+          <button id="btn-exploded" class="btn-preset" type="button">Rozložený</button>
+        </div>
+        <div class="slider-wrap">
+          <label for="explode-slider" class="sr-only">Míra rozložení modelu</label>
+          <input id="explode-slider" type="range" min="0" max="100" step="0.5" value="0" />
+          <span id="explode-value" class="explode-value">0 %</span>
+        </div>
+      </div>
+
+      <div class="dock-row controls-row">
+        <div class="btn-group">
+          <button id="cam-iso" class="btn-chip active" type="button" data-cam="iso">Izometrie</button>
+          <button id="cam-front" class="btn-chip" type="button" data-cam="front">Přední I/O</button>
+          <button id="cam-chips" class="btn-chip" type="button" data-cam="chips">Oba čipy</button>
+          <button id="cam-rear" class="btn-chip" type="button" data-cam="rear">Zadní PSU</button>
+          <button id="cam-ssd" class="btn-chip" type="button" data-cam="ssd">480 GB SSD</button>
+          <button id="cam-top" class="btn-chip" type="button" data-cam="top">Shora</button>
+        </div>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <div class="btn-group">
+          <button id="btn-labels" class="btn-chip active" type="button" aria-pressed="true">Popisky</button>
+          <button id="btn-autorotate" class="btn-chip" type="button" aria-pressed="false">Rotace</button>
+          <button id="btn-reset" class="btn-chip" type="button" title="Resetovat kameru, viditelnost a rozložení">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hint Pill -->
+    <div class="hint-pill">Tažením otáčet • Kolečkem přiblížit • Kliknutím vybrat díl</div>
+
+    <!-- Gallery Modal (Single-row header: Cycles Renders & 360° Turntable) -->
+    <div id="gallery-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+      <div class="modal-backdrop" data-close-modal="gallery"></div>
+      <div class="modal-content glass">
+        <div class="modal-header modal-header-single">
+          <h2 id="gallery-title">Rendery &amp; 360°</h2>
+          <button id="btn-gallery-close" class="btn-icon" type="button" aria-label="Zavřít galerii" data-close-modal="gallery">✕</button>
+        </div>
+        <div class="modal-tabs" role="tablist">
+          <button class="tab-btn active" type="button" data-tab="exploded">Exploded</button>
+          <button class="tab-btn" type="button" data-tab="assembled">Složený</button>
+          <button class="tab-btn" type="button" data-tab="chips">Oba čipy</button>
+          <button class="tab-btn" type="button" data-tab="video">360° MP4</button>
+        </div>
+        <div class="modal-body">
+          <div class="tab-panel active" data-panel="exploded">
+            <img src="./assets/final_exploded.webp" alt="Palo Alto Networks PA-3410 Exploded View render" loading="lazy" />
+          </div>
+          <div class="tab-panel" data-panel="assembled">
+            <img src="./assets/final_assembled.webp" alt="Palo Alto Networks PA-3410 složený stav render" loading="lazy" />
+          </div>
+          <div class="tab-panel" data-panel="chips">
+            <img src="./assets/final_chips_closeup.webp" alt="Palo Alto Networks PA-3410 detail SP3 SoC a Switch ASIC" loading="lazy" />
+          </div>
+          <div class="tab-panel" data-panel="video">
+            <video id="turntable-video" src="./assets/turntable.mp4" controls loop playsinline preload="metadata"></video>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crisp Vector SVG SP3 Architecture & 1-14 Port Map Modal -->
+    <div id="sp3-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sp3-title">
+      <div class="modal-backdrop" data-close-modal="sp3"></div>
+      <div class="modal-content modal-content-wide glass">
+        <div class="modal-header modal-header-single">
+          <h2 id="sp3-title">SP3 Architektura &amp; Mapa portů (1–14)</h2>
+          <div class="led-legend">
+            <span class="led-dot-chip"><i style="background:#facc15"></i>1G</span>
+            <span class="led-dot-chip"><i style="background:#22c55e"></i>10G</span>
+            <span class="led-dot-chip"><i style="background:#14b8a6"></i>25G</span>
+          </div>
+          <button id="btn-sp3-close" class="btn-icon" type="button" aria-label="Zavřít architekturu SP3" data-close-modal="sp3">✕</button>
+        </div>
+
+        <div class="sp3-scroll">
+          <!-- Vector SVG Block Diagram -->
+          <div class="sp3-diagram-wrap">
+            <svg viewBox="0 0 900 310" class="sp3-svg" role="img" aria-label="Blokové schéma architektury SP3 Palo Alto Networks PA-3410">
+              <defs>
+                <linearGradient id="paCoral" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#FA582D" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#FA582D" stop-opacity="0.08" />
+                </linearGradient>
+                <linearGradient id="paCyan" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24" />
+                  <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.06" />
+                </linearGradient>
+                <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+                </marker>
+                <marker id="arrowCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#FA582D" />
+                </marker>
+              </defs>
+
+              <!-- Background panel -->
+              <rect x="6" y="6" width="888" height="298" rx="14" fill="#0b1018" stroke="rgba(255,255,255,0.12)" />
+
+              <!-- Front I/O Block -->
+              <rect x="24" y="30" width="188" height="250" rx="10" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" />
+              <text x="118" y="54" text-anchor="middle" fill="#eef2f7" font-size="13" font-weight="700">Přední I/O rozhraní</text>
+              <rect x="38" y="68" width="160" height="36" rx="6" fill="rgba(250,204,21,0.12)" stroke="#facc15" stroke-opacity="0.55" />
+              <text x="118" y="84" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="600">12× RJ-45 (10M–10G)</text>
+              <text x="118" y="98" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Port 1 = ZTP WAN</text>
+
+              <rect x="38" y="112" width="160" height="34" rx="6" fill="rgba(34,197,94,0.12)" stroke="#22c55e" stroke-opacity="0.55" />
+              <text x="118" y="128" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="600">10× 1G/10G SFP/SFP+</text>
+              <text x="118" y="140" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Porty 13–22 (HA1 remap)</text>
+
+              <rect x="38" y="154" width="160" height="34" rx="6" fill="rgba(20,184,166,0.14)" stroke="#14b8a6" stroke-opacity="0.6" />
+              <text x="118" y="170" text-anchor="middle" fill="#99f6e4" font-size="11" font-weight="600">4× 25G SFP28 + HSCI</text>
+              <text x="118" y="182" text-anchor="middle" fill="#cbd5e1" font-size="9.5">RS-FEC • 10G HA2/HA3</text>
+
+              <rect x="38" y="200" width="160" height="66" rx="6" fill="rgba(56,189,248,0.1)" stroke="#38BDF8" stroke-opacity="0.45" />
+              <text x="118" y="218" text-anchor="middle" fill="#bae6fd" font-size="11" font-weight="600">Správa &amp; HA Control</text>
+              <text x="118" y="234" text-anchor="middle" fill="#cbd5e1" font-size="9.5">MGT • HA1-A &amp; HA1-B</text>
+              <text x="118" y="248" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Console RJ-45 / Micro-USB</text>
+              <text x="118" y="260" text-anchor="middle" fill="#cbd5e1" font-size="9.5">USB-A Bootstrap</text>
+
+              <!-- Switch / Packet ASIC -->
+              <rect x="252" y="34" width="170" height="156" rx="10" fill="url(#paCyan)" stroke="#38BDF8" stroke-opacity="0.65" />
+              <text x="337" y="60" text-anchor="middle" fill="#38BDF8" font-size="11" font-weight="700">L2/L3 HARDWARE</text>
+              <text x="337" y="80" text-anchor="middle" fill="#eef2f7" font-size="13.5" font-weight="700">Switch &amp; Packet ASIC</text>
+              <text x="337" y="104" text-anchor="middle" fill="#cbd5e1" font-size="10.5">• Line-rate L2/L3 switching</text>
+              <text x="337" y="122" text-anchor="middle" fill="#cbd5e1" font-size="10.5">• Session &amp; QoS offload</text>
+              <text x="337" y="140" text-anchor="middle" fill="#cbd5e1" font-size="10.5">• Přímá L1 cesta HSCI</text>
+              <text x="337" y="168" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="600">1.4M relací • 145k/s</text>
+
+              <!-- Data Plane (9 cores) -->
+              <rect x="466" y="30" width="406" height="148" rx="10" fill="url(#paCoral)" stroke="#FA582D" stroke-opacity="0.75" />
+              <text x="484" y="54" fill="#FA582D" font-size="11" font-weight="700">DATA PLANE — 9 CPU JADER (SP3)</text>
+              <text x="854" y="54" text-anchor="end" fill="#fed7aa" font-size="11" font-weight="700">14 Gbps FW • 7.5 Gbps TP</text>
+              <rect x="484" y="68" width="178" height="44" rx="6" fill="rgba(10,14,22,0.72)" stroke="rgba(250,88,45,0.45)" />
+              <text x="573" y="87" text-anchor="middle" fill="#eef2f7" font-size="11" font-weight="600">App-ID &amp; User-ID</text>
+              <text x="573" y="102" text-anchor="middle" fill="#cbd5e1" font-size="9.5">Single-Pass klasifikace</text>
+
+              <rect x="676" y="68" width="178" height="44" rx="6" fill="rgba(10,14,22,0.72)" stroke="rgba(250,88,45,0.45)" />
+              <text x="765" y="87" text-anchor="middle" fill="#eef2f7" font-size="11" font-weight="600">Content-ID &amp; ML Inline</text>
+              <text x="765" y="102" text-anchor="middle" fill="#cbd5e1" font-size="9.5">IPS, AV, URL, WildFire</text>
+
+              <rect x="484" y="122" width="370" height="42" rx="6" fill="rgba(10,14,22,0.72)" stroke="rgba(250,88,45,0.35)" />
+              <text x="669" y="140" text-anchor="middle" fill="#eef2f7" font-size="11" font-weight="600">Hardwarová akcelerace šifrování &amp; dešifrování</text>
+              <text x="669" y="155" text-anchor="middle" fill="#cbd5e1" font-size="9.5">IPsec VPN 6.6 Gbps • TLS/SSL Decryption • Až 11 VSYS</text>
+
+              <!-- Management Plane (3 cores) -->
+              <rect x="466" y="196" width="406" height="86" rx="10" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.65" />
+              <text x="484" y="218" fill="#38BDF8" font-size="11" font-weight="700">MANAGEMENT PLANE — 3 CPU JÁDRA (IZOLOVANÁ)</text>
+              <text x="484" y="238" fill="#e2e8f0" font-size="10.5">• PAN-OS WebUI, CLI, Panorama, REST API &amp; ZTP Provisioning</text>
+              <text x="484" y="255" fill="#e2e8f0" font-size="10.5">• 480 GB Enterprise SSD (front-serviceable) • Logování &amp; Konfigurace</text>
+              <text x="484" y="272" fill="#94a3b8" font-size="10">• 1+1 450W Hot-Swap PSU (133 W typ. / 170 W max) • 3× PWM ventilátory</text>
+
+              <!-- Connecting Arrows -->
+              <line x1="212" y1="112" x2="248" y2="112" stroke="#38BDF8" stroke-width="2.2" marker-end="url(#arrowCyan)" />
+              <line x1="422" y1="106" x2="462" y2="106" stroke="#FA582D" stroke-width="2.4" marker-end="url(#arrowCoral)" />
+              <line x1="212" y1="238" x2="462" y2="238" stroke="#38BDF8" stroke-width="2.0" stroke-dasharray="5 4" marker-end="url(#arrowCyan)" />
+            </svg>
+          </div>
+
+          <!-- Official 1-14 Front & Rear Panel Map Table -->
+          <div class="port-map-wrap">
+            <h3>Oficiální mapa předního (1–11) a zadního (12–14) panelu</h3>
+            <table class="port-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Strana</th>
+                  <th>Rozhraní / Prvek</th>
+                  <th>Technická specifikace</th>
+                </tr>
+              </thead>
+              <tbody id="port-map-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

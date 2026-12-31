@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.2.0",
+  "project": {
+    "slug": "paloalto-pa-3410-3d",
+    "title": "Palo Alto Networks PA-3410 — Interaktivní 3D Hardware & Teardown",
+    "repo": "roshak15/paloalto-pa-3410-3d",
+    "glb_filename": "paloalto_pa3410.glb"
+  },
+  "sources": [
+    {
+      "name": "PA-3400 Series Next-Gen Firewall Hardware Reference",
+      "url": "https://docs.paloaltonetworks.com/hardware/pa-3400-hardware-reference"
+    },
+    {
+      "name": "PA-3400 Series Front Panel & Back Panel TechDocs",
+      "url": "https://docs.paloaltonetworks.com/hardware/pa-3400-hardware-reference/pa-3400-series-overview/front-panel-3400-series"
+    },
+    {
+      "name": "PA-3400 Series Physical & Electrical Specifications",
+      "url": "https://docs.paloaltonetworks.com/hardware/pa-3400-hardware-reference/pa-3400-series-specifications/physical-specs-pa-3400-series"
+    },
+    {
+      "name": "PA-3400 Series Status LEDs",
+      "url": "https://docs.paloaltonetworks.com/hardware/pa-3400-hardware-reference/service-pa-3400-series-firewall/interpret-leds-pa-3400-series"
+    },
+    {
+      "name": "PA-Series Hardware Architectures (PA-3410: 12 CPU cores — 3 MP / 9 DP)",
+      "url": "https://www.paloaltonetworks.com/resources/pa-series-next-generation-firewalls-hardware-architectures"
+    }
+  ],
+  "coordinate_convention": {
+    "units": "millimeters",
+    "blender_scale_to_meters": 0.001,
+    "up_axis_blender": "+Z",
+    "front_axis_blender": "-Y",
+    "rear_axis_blender": "+Y",
+    "left_from_front_blender": "-X",
+    "right_from_front_blender": "+X",
+    "bottom_resting_z_mm": 0.0,
+    "threejs_export_yup": true,
+    "animation_frames": {
+      "fps": 24,
+      "assembled_frame": 1,
+      "service_frame": 22,
+      "exploded_frame": 60
+    }
+  },
+  "system": {
+    "vendor": "Palo Alto Networks",
+    "model": "PA-3410",
+    "series": "PA-3400 Series ML-Powered NGFW",
+    "rack_units": "1RU",
+    "dimensions_mm": {
+      "width": 434.9,
+      "width_with_rack_ears": 482.6,
+      "depth": 361.4,
+      "height": 43.2,
+      "tolerance_mm": 1.0
+    },
+    "weight_kg": 7.03,
+    "performance": {
+      "firewall_throughput_appmix_gbps": 14.0,
+      "threat_prevention_appmix_gbps": 7.5,
+      "ipsec_vpn_gbps": 6.6,
+      "max_sessions": 1400000,
+      "new_sessions_per_sec": 145000,
+      "virtual_systems_base_max": "1 / 11",
+      "cpu_cores_total": 12,
+      "cpu_cores_management_plane": 3,
+      "cpu_cores_data_plane": 9,
+      "storage": "480 GB Enterprise SSD (front-serviceable)"
+    },
+    "power_and_cooling": {
+      "psu_count": 2,
+      "psu_rating_w": 450,
+      "psu_redundancy": "1+1 load-sharing hot-swap AC/DC",
+      "avg_power_w": 133,
+      "max_power_w": 170,
+      "fans_count": 3,
+      "fans_serviceable": false,
+      "airflow": "Front-to-back",
+      "acoustic_avg_dba": 51,
+      "acoustic_max_dba": 65,
+      "operating_temp_c": [0, 40]
+    }
+  },
+  "front_panel_items": [
+    { "item": 1, "name": "Ethernet Ports 1-12", "spec": "12x RJ-45 10M/100M/1G/2.5G/5G/10G (Port 1 = ZTP WAN Port with yellow cap)" },
+    { "item": 2, "name": "SFP/SFP+ Ports 13-22", "spec": "10x 1G/10G SFP/SFP+ (remappable as HA1)" },
+    { "item": 3, "name": "SFP28 Ports 23-26", "spec": "4x 1G/10G/25G SFP28 with RS-FEC" },
+    { "item": 4, "name": "HSCI Port", "spec": "1x 10G SFP+ direct L1 HA2/HA3 interconnect" },
+    { "item": 5, "name": "HA1-A & HA1-B", "spec": "2x RJ-45 10/100/1000M HA control" },
+    { "item": 6, "name": "MGT Port", "spec": "1x RJ-45 10/100/1000M out-of-band management" },
+    { "item": 7, "name": "CONSOLE (RJ-45)", "spec": "RS-232 serial console 9600 8N1" },
+    { "item": 8, "name": "USB Port", "spec": "USB-A bootstrap & PAN-OS recovery" },
+    { "item": 9, "name": "CONSOLE (Micro-USB)", "spec": "Micro-USB serial console" },
+    { "item": 10, "name": "Status LEDs (8x)", "spec": "Service, Power, Status, HA, Temp, Alarm, Fans, PWR1/PWR2" },
+    { "item": 11, "name": "System Drive Cover", "spec": "Front-serviceable 480 GB SSD bay with captive screw" }
+  ],
+  "rear_panel_items": [
+    { "item": 12, "name": "Exhaust Fan Vent Array", "spec": "Honeycomb exhaust grill for 3x internal PWM fans + Assembly/Serial/Claim Key labels" },
+    { "item": 13, "name": "Ground Stud", "spec": "Single-post earth ground stud" },
+    { "item": 14, "name": "PS2 (Left) & PS1 (Right)", "spec": "2x 450W hot-swap AC power supplies with IEC C14 inlets & cord retainers" }
+  ],
+  "led_materials": [
+    "PA_LED_Status_Green",
+    "PA_LED_Alarm_Red",
+    "PA_LED_Service_Blue",
+    "PA_LED_RJ45_Link",
+    "PA_LED_SFP_10G_Green",
+    "PA_LED_SFP28_25G_Teal",
+    "PA_LED_PSU1_Green",
+    "PA_LED_PSU2_Green"
+  ],
+  "components": [
+    {
+      "num": 1,
+      "glb_node": "PA_Front_Bezel_Faceplate",
+      "category": "Exteriér",
+      "assembled_center_mm": [0.0, -178.0, 21.6],
+      "size_mm": [434.9, 6.0, 43.2],
+      "explode_offset_mm": [0.0, -95.0, 0.0]
+    },
+    {
+      "num": 2,
+      "glb_node": "PA_Front_IO_PortCages",
+      "category": "Konektivita",
+      "assembled_center_mm": [-28.0, -148.0, 21.0],
+      "size_mm": [336.0, 56.0, 28.0],
+      "explode_offset_mm": [0.0, -32.0, 8.0]
+    },
+    {
+      "num": 3,
+      "glb_node": "PA_System_SSD_Carrier",
+      "category": "Úložiště",
+      "assembled_center_mm": [194.0, -134.0, 21.6],
+      "size_mm": [42.0, 92.0, 34.0],
+      "explode_offset_mm": [28.0, -125.0, 12.0]
+    },
+    {
+      "num": 4,
+      "glb_node": "PA_Top_Cover_Lid",
+      "category": "Exteriér",
+      "assembled_center_mm": [0.0, 0.0, 41.6],
+      "size_mm": [434.9, 355.0, 3.2],
+      "explode_offset_mm": [0.0, 0.0, 158.0]
+    },
+    {
+      "num": 5,
+      "glb_node": "PA_Heatsinks_Thermal",
+      "category": "Chlazení",
+      "assembled_center_mm": [-42.0, -25.0, 26.5],
+      "size_mm": [250.0, 175.0, 19.0],
+      "explode_offset_mm": [0.0, -8.0, 92.0]
+    },
+    {
+      "num": 6,
+      "glb_node": "PA_Switch_Packet_ASIC",
+      "category": "Jádro & Síť",
+      "assembled_center_mm": [-55.0, -78.0, 14.5],
+      "size_mm": [125.0, 74.0, 6.0],
+      "explode_offset_mm": [0.0, -12.0, 34.0]
+    },
+    {
+      "num": 7,
+      "glb_node": "PA_Security_SoC_CPU",
+      "category": "Jádro & Síť",
+      "assembled_center_mm": [-45.0, 22.0, 15.0],
+      "size_mm": [168.0, 96.0, 8.0],
+      "explode_offset_mm": [0.0, 4.0, 38.0]
+    },
+    {
+      "num": 8,
+      "glb_node": "PA_Mainboard_PCB",
+      "category": "Elektronika",
+      "assembled_center_mm": [-12.0, -8.0, 8.5],
+      "size_mm": [404.0, 290.0, 4.0],
+      "explode_offset_mm": [0.0, 0.0, 0.0]
+    },
+    {
+      "num": 9,
+      "glb_node": "PA_Cooling_Fans_3x",
+      "category": "Chlazení",
+      "assembled_center_mm": [-88.0, 134.0, 22.0],
+      "size_mm": [230.0, 56.0, 38.0],
+      "explode_offset_mm": [-18.0, 52.0, 62.0]
+    },
+    {
+      "num": 10,
+      "glb_node": "PA_PSU1_450W_Right",
+      "category": "Napájení",
+      "assembled_center_mm": [174.0, 92.0, 21.6],
+      "size_mm": [76.0, 185.0, 39.0],
+      "explode_offset_mm": [18.0, 118.0, 0.0]
+    },
+    {
+      "num": 11,
+      "glb_node": "PA_PSU2_450W_Left",
+      "category": "Napájení",
+      "assembled_center_mm": [92.0, 92.0, 21.6],
+      "size_mm": [76.0, 185.0, 39.0],
+      "explode_offset_mm": [4.0, 98.0, 0.0]
+    },
+    {
+      "num": 12,
+      "glb_node": "PA_Chassis_Base_RackEars",
+      "category": "Šasi & Rack",
+      "assembled_center_mm": [0.0, 0.0, 18.0],
+      "size_mm": [482.6, 361.4, 36.0],
+      "explode_offset_mm": [0.0, 0.0, -48.0]
+    }
+  ],
+  "qa_limits": {
+    "max_glb_mb": 5.0,
+    "max_tris": 300000,
+    "max_texture_px": 2048,
+    "gltf_validator_errors": 0,
+    "gltf_validator_warnings": 0,
+    "forbidden_extensions": ["KHR_materials_transmission"],
+    "required_extensions": ["KHR_texture_basisu", "EXT_meshopt_compression"]
+  }
+}
