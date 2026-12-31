@@ -86,6 +86,9 @@ def _colab_render_turntable_chunk(chunk_start: int, chunk_end: int, total_frames
     t0 = time.time()
     frames_dir = Path("/content/pa3410_build/turn_frames")
     frames_dir.mkdir(parents=True, exist_ok=True)
+    if chunk_start == 0:
+        for old_f in frames_dir.glob("frame_*.png"):
+            old_f.unlink(missing_ok=True)
     last_arg = sys.argv[-1] if len(sys.argv) > 1 else ""
     job_dir = Path(last_arg) if (last_arg and os.path.isdir(last_arg)) else (
         Path(os.path.dirname(last_arg)) if (last_arg and os.path.dirname(last_arg)) else Path("/content/pa3410_build/out")
